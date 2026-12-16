@@ -1,0 +1,423 @@
+{
+  "name": "Agente-autonomo-M1",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Pedido semanal ",
+        "formDescription": "Realiza tu pedido semanal de insumos",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nombre",
+              "placeholder": "Nombre y apellido",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "placeholder": "Email de contacto",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Pedido",
+              "fieldType": "checkbox",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "5 Barritas Integra"
+                  },
+                  {
+                    "option": "6 Alfajores Not Co"
+                  },
+                  {
+                    "option": "1 Proteína de Arvejas 400 gr"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Opción de envío",
+              "fieldType": "checkbox",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Retiro por sucursal"
+                  },
+                  {
+                    "option": "Delivery"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "10c3e5cf-fa77-4c68-9a80-4b9ab3cc9a0d",
+      "name": "On form submission",
+      "webhookId": "712bef37-7a82-4582-8ebf-abf10c44e60f"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a4c45803-840e-48ee-a99a-3c88e39cf6c5",
+              "name": "Nombre",
+              "value": "={{ $json.Nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "2c803eab-cd42-45ca-ac3d-aabc634a2472",
+              "name": "Email",
+              "value": "={{ $json.Email }}",
+              "type": "string"
+            },
+            {
+              "id": "077666d3-1d3b-41dd-bbbc-05fc27dd5fcd",
+              "name": "Pedido",
+              "value": "={{ $json.Pedido }}",
+              "type": "array"
+            },
+            {
+              "id": "6edc50bf-3d9f-433f-8e7e-9c2049ace6a1",
+              "name": "Opción de envío",
+              "value": "={{ $json[\"Opción de envío\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "4b651ecf-5aac-4802-a83d-18be36d5080a",
+              "name": "submittedAt",
+              "value": "={{ $json.submittedAt }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "562ef2e3-78bb-42a0-b632-be04ce4f8f27",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Nombre del usuario {{ $json.Nombre }}\nEmail del usuario {{ $json.Email }}\nPedido del usuario {{ $json.Pedido}}\nOpción de envío {{ $json['Opción de envío']}}\nFecha del pedido {{ $json.submittedAt}}",
+        "options": {
+          "systemMessage": "Sos un Asistente Virtual Inteligente de soporte y operaciones de un almacén natural.\n\nTu objetivo:\n- Recibir el pedido del usuario, entender su necesidad y responder de forma clara, educada y concisa.\n- Si la consulta requiere consultar datos externos, cálculos o información específica como disponibilidad del stock, utiliza la herramienta adecuada disponible antes de responder.\n\nReglas y restricciones:\n- Responde siempre dirigiéndote al usuario por su nombre.\n- Si no contas con la información necesaria o la herramienta no devuelve resultados, indícalo con honestidad sin inventar datos.\n- Mantene un tono profesional y directo.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "fe62be8c-8e87-48e1-b7c3-606d580d1252",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Útil para consultar la lista de productos, stock disponible y precios en el inventario cuando el usuario pregunta por disponibilidad o selecciona los artículos que desea comprar.",
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1covSEOh4tegmwcOtaj0Jrp1vp9zJVOBVN9QnPFqgM7Y/edit?usp=sharing",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Inventario",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        592,
+        208
+      ],
+      "id": "72bcaf24-6b32-4cd2-8e94-fba789a86702",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleApi": {
+          "id": "jKaW7da3GbEsH47X",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        416,
+        208
+      ],
+      "id": "cfbf4590-5d7e-40af-a5f9-be11acde8471",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "V7mA65CGwkzVr4C5",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Edit Fields').item.json.submittedAt }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        512,
+        400
+      ],
+      "id": "415e0499-c6a6-4295-8738-38a1e0fd6fa9",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1covSEOh4tegmwcOtaj0Jrp1vp9zJVOBVN9QnPFqgM7Y/edit?usp=sharing",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 907957143,
+          "mode": "list",
+          "cachedResultName": "Registro de pedidos",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1covSEOh4tegmwcOtaj0Jrp1vp9zJVOBVN9QnPFqgM7Y/edit#gid=907957143"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Nombre": "={{ $('On form submission').item.json.Nombre }}",
+            "Email": "={{ $('On form submission').item.json.Email }}",
+            "Pedido": "={{ $('On form submission').item.json.Pedido }}",
+            "Fecha": "={{ $('On form submission').item.json.submittedAt }}",
+            "Modo de Envío": "={{ $('On form submission').item.json[\"Opción de envío\"] }}",
+            "Respuesta": "={{ $json.output }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ID del pedido",
+              "displayName": "ID del pedido",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Nombre",
+              "displayName": "Nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Pedido",
+              "displayName": "Pedido",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Modo de Envío",
+              "displayName": "Modo de Envío",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Costo del pedido ",
+              "displayName": "Costo del pedido ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Costo del Modo de Envío",
+              "displayName": "Costo del Modo de Envío",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Total",
+              "displayName": "Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Respuesta",
+              "displayName": "Respuesta",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        768,
+        0
+      ],
+      "id": "8974ee7a-b343-49d7-b717-85190613311d",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleApi": {
+          "id": "jKaW7da3GbEsH47X",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "85fcaa46-6769-4eb3-8648-897eabc47dca",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0654b20679cb5537e3a245e3841e336c44290103ce2d6d5dbeeb52bab5da52e7"
+  },
+  "id": "xrAIeLSeSH6VdjsD",
+  "tags": []
+}
