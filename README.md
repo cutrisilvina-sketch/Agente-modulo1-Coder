@@ -35,6 +35,7 @@ Para validar ambos caminos de ejecución (cliente nuevo y cliente recurrente):
 2. **Ejecución del Workflow:**
    - Al ejecutar el flujo, el correo del cliente nuevo tomará la rama `False`, creando el registro correspondiente.
    - El correo del cliente habitual tomará la rama `True`, leyendo su contexto anterior y actualizando el seguimiento.
+   - Se probo la lectura de dos correos -noreply- en diferentes variantes para validar la entrada al nodo "IF" con output false y se evidencia luego en que no continua camino al nodo "loop Over"
 3. **Reinicio de prueba (Reset):**
    - Para volver a correr la prueba desde cero, eliminar el registro creado del cliente nuevo en el CRM y en la hoja de cálculo de respaldo "Memoria_Agente"
 
