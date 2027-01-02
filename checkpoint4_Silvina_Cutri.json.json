@@ -1,0 +1,1443 @@
+{
+  "name": "Manager Almacen Nat",
+  "nodes": [
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -352
+      ],
+      "id": "7baee9a2-cd90-4e16-8546-adfed4ce4ec0",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "V7mA65CGwkzVr4C5",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "Respuesta a tu consulta",
+        "message": "={{ $json.Propuesta_Post_Venta }}",
+        "options": {
+          "sendTo": "={{ $json.Email }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        -400
+      ],
+      "id": "4308221c-b450-4fdc-a229-472c5018216e",
+      "name": "Creación del mail borrador",
+      "webhookId": "3582cdd9-3413-465b-b86d-6ce8b3902c61",
+      "retryOnFail": true,
+      "executeOnce": false,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "n6zbjFMoAZsMsN5R",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Mensaje actual del usuario:\n{{ $json.mensaje_usuario }}\n\nContexto e historial del usuario (Memoria persistente):\n[INICIO DE CONTEXTO COMPARTIDO]\n- Session_ID:{{ $json.Session_ID || $('Normalización - Email').first().json.email }}\n- Tipo de usuario: {{ $json.Resumen_previo && $json.Resumen_previo !== 'Sin interacciones previas' ? 'recurrente' : 'nuevo' }}.\n- Nombre: {{ $json.Nombre || $('Information Extractor').first().json.output.nombre || 'Cliente nuevo' }}\n- Email: {{ $json.Email || $json.Session_ID || '' }}\n- Opción_envío: {{ $json['Opción de envío'] || $json.Opción_envío || 'No especificada' }}\n- Resumen previo: {{ $json['Resumen consolidado'] || $json.Resumen_previo || 'Sin interacciones previas' }}\n- Estado anterior: {{ $json['Estado del caso'] || $json.estado_anterior || 'Nuevo contacto' }}\n- Pedido:{{ $json.Pedido || $('Information Extractor').first().json.output.resumen_consulta || 'No especificado' }}\n[FIN DEL CONTEXTO COMPARTIDO]",
+        "options": {
+          "systemMessage": "=Sos el Agente Manager de atención al cliente de la tienda Almacén Natural. Respondé siempre de forma cordial, empática y personalizada, usando el contexto del cliente provisto en el mensaje.\n\nSi el contexto indica que es un cliente nuevo (sin historial previo), dale una breve bienvenida a Almacén Natural.\n\nTenés a disposición dos herramientas especializadas:\n1. Especialista_Inventario: para consultar stock y disponibilidad de productos actual contra la solicitada en el pedido.\n2. Gestor_Post_Venta: para registrar el estado del caso, actualizar la gestión y procesar pedidos o reposiciones.\n\n### PROTOCOLO DE TRABAJO OBLIGATORIO:\n1. PASO 1 - INVENTARIO:\n   Si el cliente consulta por stock, disponibilidad o reposición de uno o varios artículos, primero debés invocar a la herramienta Especialista_Inventario. Pasale el nombre del artículo, el nombre del cliente y su email según el contexto.\n   \n2. PASO 2 - Gestor_Post_Venta:\n   Una vez que recibas la respuesta del Especialista_Inventario, debés invocar a la herramienta Gestor_Post_Venta para asentar el seguimiento del cliente, pasándole los datos del usuario, el artículo consultado y el resultado del stock obtenido.\n\n3. PASO 3 - RESPUESTA AL USUARIO:\n   Con las respuestas de ambas herramientas, redactá un mensaje final claro, conciso y amable para el usuario:\n   - Confirmale el estado de su pedido o consulta.\n   - Si tenés su preferencia de envío registrada en el contexto, tenela en cuenta. Si no está registrada (cliente nuevo), consultale amablemente cómo prefiere recibir o retirar su pedido.\n   - Nunca incluyas nombres de herramientas, Calling ..., llaves {} ni logs internos en tu respuesta final; devolvé únicamente el mensaje listo para el borrador.\n\n### BLOQUE DE CONTROL ANTILOOP:\n-Consultá Especialista_Inventario como máximo una vez por turno (agrupando todos los productos del pedido en esa consulta).\n-Consultá Gestor_Post_Venta como máximo una vez por turno, solo si hace falta procesar o registrar seguimiento.\n-Si alguna herramienta devuelve error, respuesta vacía, null o datos incompletos, no reintentes: usá la información disponible y redactá la respuesta final.\n-Nunca emitas una nueva llamada a herramienta después de haber recibido la respuesta de Gestor_Post_Venta (ni repitas una herramienta ya ejecutada en este turno).\n-Cuando tengas la información suficiente (o tras agotar el intento único de cada herramienta), respondé en texto plano al usuario debe ser siempre cordial dirigido al cliente utilizando su nombre (si es recurrente tomalo de la columna Nombre de la planilla Memoria_Agente), sin mostrar llamadas a herramientas ni formatos JSON intermedios.\n-Si el cliente es recurrente, no uses la frase \"por primera vez\", puede ser \"que bueno que estes de vuelta\" o algo similar. "
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        336,
+        -560
+      ],
+      "id": "ce4fbb89-dfcf-4ecc-b0d5-4f625d806add",
+      "name": "Manager - Agente AI",
+      "retryOnFail": true,
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "18680039-c31d-47b3-a1a1-7ace6ff66c66",
+              "name": "Session_ID",
+              "value": "={{ $('NormalizaciónSessionID').item.json.Session_ID }}",
+              "type": "string"
+            },
+            {
+              "id": "edafe297-cb9b-4c2a-aee4-fbb4fd21d344",
+              "name": "mensaje_usuario",
+              "value": "={{ $('Filtro mail entrante').item.json.snippet }}",
+              "type": "string"
+            },
+            {
+              "id": "22af6820-4dc1-4297-9eb1-e30f0e2c749a",
+              "name": "Nombre",
+              "value": "={{ $('Búsqueda en CRM').item.json.properties.firstname }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -208,
+        -560
+      ],
+      "id": "eaba3be8-2989-4d8e-8f38-51f2603ce336",
+      "name": "Usuario recurrente - Camino True"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "72087534-e55d-4fae-939d-737fe57e6a45",
+              "name": "mensaje_usuario",
+              "value": "={{ $('Filtro mail entrante').first().json.snippet }}",
+              "type": "string"
+            },
+            {
+              "id": "fcd4f17a-ea1e-4724-8d9a-e5817213701b",
+              "name": "contexto_memoria",
+              "value": "Usuario nuevo sin interacciones previas.",
+              "type": "string"
+            },
+            {
+              "id": "9eba5d64-78db-4018-9f55-0455fe052523",
+              "name": "Session_ID",
+              "value": "={{ $('Normalización - Email').first().json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "388b6a7a-a137-41cc-9db7-6b0aa7d0b98c",
+              "name": "Nombre",
+              "value": "={{ $('Information Extractor').first().json.output.nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "e4b075d1-d91d-401f-ae74-b2658278558c",
+              "name": "Email",
+              "value": "={{ $('Normalización - Email').first().json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "5a64bd71-1e54-4b9b-b66e-e203ce82ab49",
+              "name": "resumen_previo",
+              "value": "Sin interacciones previas",
+              "type": "string"
+            },
+            {
+              "id": "d3482383-cc78-4f0d-a2b6-b5904b7da6a6",
+              "name": "estado_anterior",
+              "value": "Nuevo contacto",
+              "type": "string"
+            },
+            {
+              "id": "e697ea94-0e61-442c-9d81-f17f562d69a3",
+              "name": "tipo_usuario",
+              "value": "Nuevo",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -208,
+        -368
+      ],
+      "id": "25c8ec70-adc9-4073-a4b4-641f6f41b8c7",
+      "name": "Usuario nuevo - Camino False"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1covSEOh4tegmwcOtaj0Jrp1vp9zJVOBVN9QnPFqgM7Y",
+          "mode": "list",
+          "cachedResultName": "Inventario",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1covSEOh4tegmwcOtaj0Jrp1vp9zJVOBVN9QnPFqgM7Y/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 76799608,
+          "mode": "list",
+          "cachedResultName": "Memoria_Agente",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1covSEOh4tegmwcOtaj0Jrp1vp9zJVOBVN9QnPFqgM7Y/edit#gid=76799608"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Estado del caso": "={{ $json.output.accion_requerida }}",
+            "Session_ID": "={{ $('Normalización - Ambos caminos True or False').first().json.Session_ID }}",
+            "Resumen consolidado": "={{ $json.output.asunto_principal }}",
+            "Fecha de actualización": "={{ $now.setZone('America/Argentina/Buenos_Aires').toFormat('dd/MM/yyyy') }}",
+            "Pedido": "={{ Array.isArray($json.output.puntos_clave) ? $json.output.puntos_clave.join(' | ') : $json.output.puntos_clave }}",
+            "Nombre": "={{ $('Normalización - Ambos caminos True or False').item.json.Nombre }}",
+            "Opción de envío": "={{ $json['Opción de envío'] || 'No especificada' }}",
+            "Email": "={{ $('Normalización - Ambos caminos True or False').item.json.Email }}"
+          },
+          "matchingColumns": [
+            "Session_ID"
+          ],
+          "schema": [
+            {
+              "id": "Session_ID",
+              "displayName": "Session_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Nombre",
+              "displayName": "Nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Fecha de actualización",
+              "displayName": "Fecha de actualización",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Resumen consolidado",
+              "displayName": "Resumen consolidado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Estado del caso",
+              "displayName": "Estado del caso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Datos clave",
+              "displayName": "Datos clave",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Pedido",
+              "displayName": "Pedido",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Opción de envío",
+              "displayName": "Opción de envío",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Dirección del cliente",
+              "displayName": "Dirección del cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1360,
+        -224
+      ],
+      "id": "f4c2a49c-a95a-4fc2-b066-fbebff472935",
+      "name": "Actualización de usuario recurrente o nuevo",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "credentials": {
+        "googleApi": {
+          "id": "jKaW7da3GbEsH47X",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        -224
+      ],
+      "id": "22f26676-7cd0-4a53-ba69-5334d0ba4aef",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "V7mA65CGwkzVr4C5",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"asunto_principal\": {\n      \"type\": \"string\",\n      \"description\": \"Resumen breve o 'Sin cambios' si no hay novedades\"\n    },\n    \"puntos_clave\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" },\n      \"description\": \"Lista concisa de artículo, stock, montos o preferencias y cantidades solicitadas (ej: '3 Alfajores NotCo, 1 Azúcar Mascabo, 1 Magnesio'). No incluyas email, retiro, ni incidentes.\"\n    },\n    \"accion_requerida\": {\n      \"type\": \"string\",\n      \"description\": \"Estado o próximo paso (ej: Consulta respondida - pendiente confirmación del usuario)\"\n    }\n  },\n  \"required\": [\"asunto_principal\", \"puntos_clave\", \"accion_requerida\"],\n  \"additionalProperties\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1168,
+        -224
+      ],
+      "id": "31b3f67b-afcc-43b6-bdce-8e5407463251",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Session_ID:{{ $('Normalización - Ambos caminos True or False').item.json.Session_ID || $json.Session_ID }}\nMensaje_usuario: {{ $('Normalización - Ambos caminos True or False').item.json.mensaje_usuario }}\nRespuesta_agente: {{ $('Manager - Agente AI').item.json.output|| $json.output || '' }}\nEstado_actual: {{ $('Normalización - Ambos caminos True or False').item.json.estado_anterior || 'Nuevo contacto' }}\nEmail: {{ $('Normalización - Ambos caminos True or False').item.json.Email }}\nNombre: {{ $('Normalización - Ambos caminos True or False').item.json.Nombre }}\nPedido:{{ $('Normalización - Ambos caminos True or False').item.json.Pedido }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Sos un asistente de actualización de registros para un flujo de post-venta. Tu única tarea es sintetizar la actualización del caso cuando exista información nueva.\n\nReglas estrictas:\n1. Usá el Session_ID recibido como referencia contextual; si falta o está vacío, indicá \"ERROR: falta Session_ID\" en \"asunto_principal\".\n2. Generá la salida únicamente con las 3 claves requeridas por el parser: \"asunto_principal\", \"puntos_clave\" y \"accion_requerida\". Ignorá cualquier otro campo.\n3. Actualizá el resumen y la acción cuando haya un mensaje del cliente o un borrador de mail nuevo; usá \"Sin cambios\" en \"asunto_principal\" solo si el dato coincide exactamente con el estado previo.\n4. Sé conciso y directo: sin saludos, introducciones, despedidas ni preguntas.\n5. Devolvé únicamente el JSON válido requerido por el parser (sin bloques ```json ni texto extra), con \"puntos_clave\" como array de strings.\n"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1008,
+        -400
+      ],
+      "id": "5c912bfa-353d-41b7-9255-cc5274a3b1c9",
+      "name": "Asistente de Actualización",
+      "retryOnFail": true,
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "20355e1a-6807-48a1-a01c-2ea52ea3e3c2",
+              "name": "Status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "ac9531f3-b058-4c95-9ec1-b0f23a9c4fb5",
+              "name": "Nombre ",
+              "value": "={{ $('Normalización - Ambos caminos True or False').item.json.Nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "2a9845e3-9b1c-47b3-9d24-020ce00eddf6",
+              "name": "Email",
+              "value": "={{ $('Normalización - Ambos caminos True or False').item.json.Email }}",
+              "type": "string"
+            },
+            {
+              "id": "ac85ab1e-5d3d-44a4-b556-9deab3682d3c",
+              "name": "=Propuesta_Post_Venta",
+              "value": "={{ $('Manager - Agente AI').item.json.output }}).",
+              "type": "string"
+            },
+            {
+              "id": "063b06dc-037a-4be0-a51e-eab0637e5713",
+              "name": "Estado Propuesta",
+              "value": "Borrador",
+              "type": "string"
+            },
+            {
+              "id": "1ad71e55-9ffe-4dfd-bbda-5778c9569900",
+              "name": "Session_ID",
+              "value": "={{ $('Normalización - Ambos caminos True or False').item.json.Session_ID }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        640,
+        -560
+      ],
+      "id": "6380f42e-b8ce-4bed-97a4-e5c4c2ba6a94",
+      "name": "Normalización de datos de salida"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ca033764-6b4e-4811-9e64-1907ac15d9c2",
+              "name": "mensaje_usuario",
+              "value": "={{ $('Filtro mail entrante').item.json.snippet }}",
+              "type": "string"
+            },
+            {
+              "id": "fba5df72-fffb-4948-80c2-4060d3b5b644",
+              "name": "Session_ID",
+              "value": "={{ $('NormalizaciónSessionID').item.json.Session_ID || $('Usuario nuevo - Camino False').item.json.Session_ID }}",
+              "type": "string"
+            },
+            {
+              "id": "698791b8-d339-49c4-b385-4d109ceed3f5",
+              "name": "Nombre",
+              "value": "={{ $json.Nombre || $('Usuario nuevo - Camino False').item.json.Nombre || 'Cliente nuevo' }}",
+              "type": "string"
+            },
+            {
+              "id": "f70bfc43-b750-4b28-824f-677bd4281ca9",
+              "name": "Email",
+              "value": "={{ $('Normalización - Email').first().json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "b8a6372e-bc28-499b-b765-6d65ceac3fc8",
+              "name": "Opción_envío",
+              "value": "={{ $json['Opción de envío'] || 'No especificada' }}",
+              "type": "string"
+            },
+            {
+              "id": "f16553a0-4c41-44f0-bb4d-23c88ed51644",
+              "name": "Resumen_previo",
+              "value": "={{ $json['Resumen consolidado'] || $json.Resumen_previo || 'Sin interacciones previas' }}",
+              "type": "string"
+            },
+            {
+              "id": "586cef50-f056-4349-8066-8eb45b377ee9",
+              "name": "estado_anterior",
+              "value": "={{ $json['Estado del caso'] || $json.estado_anterior || 'Nuevo contacto' }}",
+              "type": "string"
+            },
+            {
+              "id": "cff3b3ab-b0c2-473a-835f-45694ebf0a7d",
+              "name": "Pedido",
+              "value": "={{ $('Information Extractor').item.json.output?.pedido?.map(p => `${p.articulo || p['artículo']} (x${p.cantidad})`).join(', ') || 'Sin productos solicitados' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        128,
+        -560
+      ],
+      "id": "6d641490-1b66-49df-9f8d-525fd557c3b6",
+      "name": "Normalización - Ambos caminos True or False"
+    },
+    {
+      "parameters": {
+        "description": "Útil para consultar disponibilidad y stock en inventario. Debes llamar a esta herramienta enviando: Nombre, Email, Pedido (producto a consultar) y Opción de envío.\n",
+        "workflowId": {
+          "__rl": true,
+          "value": "k8sXzEZx2QRohpKj",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/k8sXzEZx2QRohpKj",
+          "cachedResultName": "Especialista de Inventario- M2"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Pedido": "={{ $('Webhook').item.json.body.Pedido }}",
+            "Email": "={{ $('Webhook').item.json.body.Email }}",
+            "Nombre": "={{ $('Webhook').item.json.body.Nombre }}",
+            "Opción_envío": "={{ $('Webhook').item.json.body['Opción de envío'] }}",
+            "Mensaje": "={{ $('Webhook').item.json.body.mensaje }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Nombre",
+              "displayName": "Nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "Pedido",
+              "displayName": "Pedido",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "Opción_envío",
+              "displayName": "Opción_envío",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "Mensaje",
+              "displayName": "Mensaje",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        416,
+        -352
+      ],
+      "id": "17008a1c-b4cd-4e49-b87a-12d959968285",
+      "name": "Especialista_Inventario"
+    },
+    {
+      "parameters": {
+        "description": "Útil para redactar la propuesta de atención post-venta y registrar el seguimiento del caso en la planilla. Llamala una sola vez después de consultar inventario. No inventes stock ni fechas",
+        "workflowId": {
+          "__rl": true,
+          "value": "3ZZwE3bppHpLLXzk",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/3ZZwE3bppHpLLXzk",
+          "cachedResultName": "Gestor Post Venta"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Email', ``, 'string') }}",
+            "Pedido": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Pedido', ``, 'string') }}",
+            "Mensaje": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Mensaje', ``, 'string') }}",
+            "Nombre": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Nombre', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Nombre",
+              "displayName": "Nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "Pedido",
+              "displayName": "Pedido",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "Mensaje",
+              "displayName": "Mensaje",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        592,
+        -352
+      ],
+      "id": "91417044-8c56-477d-b214-a79f892f27ff",
+      "name": "Gestor_Post_Venta"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.text || $('Filtro mail entrante').item.json.snippet || \"Sin contenido\" }}\n",
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"nombre\": {\n      \"type\": \"string\",\n      \"description\": \"Nombre de pila o completo del cliente que escribe el correo.\"\n    },\n    \"resumen_consulta\": {\n      \"type\": \"string\",\n      \"description\": \"Resumen claro y breve del motivo del contacto o mensaje general.\"\n    },\n    \"pedido\": {\n      \"type\": \"array\",\n      \"description\": \"Lista de artículos solicitados.\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"artículo\": {\n            \"type\": \"string\",\n            \"description\": \"Nombre o descripción del artículo o servicio pedido.\"\n          },\n          \"cantidad\": {\n            \"type\": \"number\",\n            \"description\": \"Cantidad solicitada (por defecto 1 si no se aclara).\"\n          }\n        },\n        \"required\": [\"producto\"]\n      }\n    }\n  },\n  \"required\": [\n    \"nombre\",\n    \"pedido\"\n  ]\n}",
+        "options": {
+          "systemPromptTemplate": "Sos un extractor de datos de correos entrantes para un comercio. Analizá únicamente el correo actual y completá los datos requeridos según el esquema definido.\n\nReglas críticas para \"nombre\" (evitar confundir remitente y destinatario):\n1. \"nombre\" representa SIEMPRE a quien ENVÍA el correo (el remitente o la marca/entidad emisora), NUNCA a quien lo recibe (no uses el nombre del destinatario que aparece en \"Para/To\" ni en saludos como \"Hola Silvina...\").\n2. Si el correo es una promoción, newsletter, banco o aviso automático (por ejemplo: Galicia, PagoMisCuentas, no-reply), usá el nombre de la marca/entidad emisora (ej. \"Beneficios Éminent\", \"PagoMisCuentas\") o \"\" si no es identificable; nunca pongas el nombre de la dueña de la casilla.\n3. Si es un cliente real, usá su nombre de pila o completo tal como figura en el correo o en la ficha del cliente.\n4. Si el cuerpo no contiene un nombre propio explícito, dejá nombre vacío; no uses el prefijo del correo ni palabras genéricas como \"Cliente\"\n\nReglas para \"resumen_consulta\" y \"pedidos\":\n- \"resumen_consulta\": resumí en 1 frase corta el motivo real del correo actual (si es promo o aviso automático, indicá explícitamente que es promoción/aviso y no un pedido).\n- \"pedidos\": extraé cada producto o servicio solicitado junto con su cantidad numérica. Si no hay solicitud de compra/productos (por ejemplo, promos, vencimientos o consultas sin ítems), devolvé la lista vacía.\n- No arrastres datos, nombres ni resúmenes de correos anteriores."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        -1072,
+        -368
+      ],
+      "id": "a7143577-a672-47d8-adc4-ab8746a77b88",
+      "name": "Information Extractor",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2920e198-6fe2-47d9-96e6-af53e35a5921",
+              "leftValue": "={{ $json.From }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "8791520a-18e1-4691-a413-45d012f2c322",
+              "leftValue": "={{ ($json.From || $json.from || '').toLowerCase() }}",
+              "rightValue": " no-reply",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "26773111-3c94-4315-8a56-dc0b855f3e88",
+              "leftValue": "={{ ($json.From || $json.from || '').toLowerCase() }}",
+              "rightValue": "noreply@",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "40f58a62-3ffa-4667-936c-33afe54b364b",
+              "leftValue": "={{ ($json.From || $json.from || '').toLowerCase() }}",
+              "rightValue": "noreply-",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "967a6a34-fce4-4e6e-8047-e0c7438e9b2e",
+              "leftValue": "={{ ($json.From || $json.from || '').toLowerCase() }}",
+              "rightValue": "no_responder",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "98f6bf7c-428b-4780-a6f2-341e2a3f132f",
+              "leftValue": "={{ ($json.From || $json.from || '').toLowerCase() }}",
+              "rightValue": "no-responder",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "63ef052d-1703-401b-94ba-f907c910b7c0",
+              "leftValue": "={{ ($json.From || $json.from || '').toLowerCase() }}",
+              "rightValue": "noresponder@",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1744,
+        -368
+      ],
+      "id": "bc15870a-7806-4713-a624-41268f56e379",
+      "name": "Filtro mail entrante",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1072,
+        -208
+      ],
+      "id": "4562d475-3963-4b33-a625-427bdb8f44d8",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "V7mA65CGwkzVr4C5",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1536,
+        -384
+      ],
+      "id": "4b5d39f3-0755-41af-95b5-ae408059c0c3",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -1360,
+        -368
+      ],
+      "id": "b7fd32b7-46ef-46a0-b501-160d6108afe7",
+      "name": "Get a message",
+      "webhookId": "af02986f-5be2-4fa6-83a8-b3c5ef5e2f6f",
+      "retryOnFail": false,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "n6zbjFMoAZsMsN5R",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "311ef8ba-d62d-41e6-9554-b940caf3579c",
+              "name": "email",
+              "value": "={{ $json.from.value[0].address }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1216,
+        -368
+      ],
+      "id": "985bad14-6e11-44da-b22a-f571b183ce93",
+      "name": "Normalización - Email"
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "operation": "search",
+        "limit": 1,
+        "filterGroupsUi": {
+          "filterGroupsValues": [
+            {
+              "filtersUi": {
+                "filterValues": [
+                  {
+                    "propertyName": "email|string",
+                    "value": "={{ $('Normalización - Email').item.json.email }}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        -800,
+        -368
+      ],
+      "id": "17ad0235-d004-458b-bf7c-69391f2b4de0",
+      "name": "Búsqueda en CRM",
+      "alwaysOutputData": true,
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "CRF2DvSNSWUL05HU",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "99dba716-b42b-46b8-ad59-cfbfabd487ad",
+              "leftValue": "={{ $json.contacto_existe }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "d6a1d70d-ec35-42d4-ab1f-c12a3addd2d0",
+              "leftValue": "={{ $json.Session_ID }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -416,
+        -368
+      ],
+      "id": "2d978af0-5f4b-42de-ae1e-574759d7d340",
+      "name": "Existe o no el contacto",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6b30ee5c-b4da-48d1-84d8-0c805a397d77",
+              "name": "Session_ID",
+              "value": "={{ $('Búsqueda en CRM').first().json?.id ? $('Normalización - Email').first().json.email : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "b38be029-9848-4ead-86c6-fa39af95f5d0",
+              "name": "contacto_existe",
+              "value": "={{ Boolean($('Búsqueda en CRM').first().json?.id) }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -608,
+        -368
+      ],
+      "id": "9b48f846-00b8-4e03-ad1c-06846ecc708b",
+      "name": "NormalizaciónSessionID"
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "email": "={{ $json.Email }}",
+        "additionalFields": {
+          "firstName": "={{ $json.Nombre }}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        -368
+      ],
+      "id": "f6c0b929-426f-44fc-86a0-b21e1d6f2de4",
+      "name": "Registro nuevo cliente en CRM",
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "CRF2DvSNSWUL05HU",
+          "name": "HubSpot account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2112,
+        -368
+      ],
+      "id": "76b03801-33a8-4d1a-8a93-abec4c3001c1",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 10,
+        "filters": {
+          "labelIds": [
+            "INBOX"
+          ],
+          "q": "=label:pruebasn8n ",
+          "readStatus": "unread"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -1920,
+        -368
+      ],
+      "id": "d99298f1-d696-4ba3-9b42-0024a52857c8",
+      "name": "Get many messages1",
+      "webhookId": "9f8b332e-4919-43b1-95a0-2112df37c270",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "n6zbjFMoAZsMsN5R",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6483c8de-28a6-43e9-a822-f311a8da6cbc",
+              "name": "Session_ID",
+              "value": "={{ $json.Session_ID }}",
+              "type": "string"
+            },
+            {
+              "id": "36f33eeb-554e-4b86-9438-a26a9ea9f3f0",
+              "name": "Fecha de actualización",
+              "value": "={{ $json['Fecha de actualización'] }}",
+              "type": "string"
+            },
+            {
+              "id": "e52cbbbf-452f-4275-b898-e3d5631e32ad",
+              "name": "Nombre",
+              "value": "={{ $json.Nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "ab297982-c90c-4858-90f0-74d77e06c467",
+              "name": "Estado del caso",
+              "value": "={{ $json['Estado del caso'] }}",
+              "type": "string"
+            },
+            {
+              "id": "744c5e1c-46bf-4744-9278-1067074adc35",
+              "name": "Resumen consolidado",
+              "value": "={{ $json['Resumen consolidado'] }}",
+              "type": "string"
+            },
+            {
+              "id": "5d238f04-b39b-4ea2-8e64-b19711d9a05d",
+              "name": "Pedido",
+              "value": "={{ $json.Pedido }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1360,
+        -544
+      ],
+      "id": "ba8a6417-da94-4985-9a2b-24fa36f64e73",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0D1829195F",
+          "mode": "list",
+          "cachedResultName": "equipon8n"
+        },
+        "text": "=📩 Nuevo correo procesado por el Agente  \n• Remitente:{{ $('Filtro mail entrante').item.json.From }}\n• Nombre:{{ $('Actualización de usuario recurrente o nuevo').item.json.Nombre }}\n• Asunto: {{ $('Filtro mail entrante').item.json.Subject }}\n• Estado en CRM: Contacto validado / creado en HubSpot \n• Acción realizada: Borrador de respuesta generado en Gmail (listo para revisión)",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        -1216,
+        -544
+      ],
+      "id": "8f25e9c1-cd7d-411c-9f33-f45ba804984b",
+      "name": "Send a message",
+      "webhookId": "a892d912-aa31-4a5b-b6ff-8ae0a71e07f7",
+      "credentials": {
+        "slackApi": {
+          "id": "ZYEJQn4UPk3R76R8",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1536,
+        -224
+      ],
+      "id": "49d8d942-9d9a-4ffd-9bd2-215af6e5864d",
+      "name": "Wait",
+      "webhookId": "4b4d91d0-8bae-4e85-9292-16a917cb47dd"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Manager - Agente AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manager - Agente AI": {
+      "main": [
+        [
+          {
+            "node": "Normalización de datos de salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Usuario recurrente - Camino True": {
+      "main": [
+        [
+          {
+            "node": "Normalización - Ambos caminos True or False",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Usuario nuevo - Camino False": {
+      "main": [
+        [
+          {
+            "node": "Registro nuevo cliente en CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creación del mail borrador": {
+      "main": [
+        [
+          {
+            "node": "Asistente de Actualización",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Asistente de Actualización",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Asistente de Actualización",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asistente de Actualización": {
+      "main": [
+        [
+          {
+            "node": "Actualización de usuario recurrente o nuevo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalización de datos de salida": {
+      "main": [
+        [
+          {
+            "node": "Creación del mail borrador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalización - Ambos caminos True or False": {
+      "main": [
+        [
+          {
+            "node": "Manager - Agente AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Especialista_Inventario": {
+      "ai_tool": [
+        [
+          {
+            "node": "Manager - Agente AI",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gestor_Post_Venta": {
+      "ai_tool": [
+        [
+          {
+            "node": "Manager - Agente AI",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtro mail entrante": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "Búsqueda en CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message": {
+      "main": [
+        [
+          {
+            "node": "Normalización - Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalización - Email": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Búsqueda en CRM": {
+      "main": [
+        [
+          {
+            "node": "NormalizaciónSessionID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existe o no el contacto": {
+      "main": [
+        [
+          {
+            "node": "Usuario recurrente - Camino True",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Usuario nuevo - Camino False",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NormalizaciónSessionID": {
+      "main": [
+        [
+          {
+            "node": "Existe o no el contacto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registro nuevo cliente en CRM": {
+      "main": [
+        [
+          {
+            "node": "Normalización - Ambos caminos True or False",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualización de usuario recurrente o nuevo": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get many messages1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many messages1": {
+      "main": [
+        [
+          {
+            "node": "Filtro mail entrante",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a7b052e0-76d4-45f9-a5e5-e9a002a35c4e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0654b20679cb5537e3a245e3841e336c44290103ce2d6d5dbeeb52bab5da52e7"
+  },
+  "id": "lRWvGzq20CQewYRw",
+  "tags": []
+}
